@@ -288,6 +288,34 @@ async function main() {
     assert(result.diagnostics.some((d) => d.outcome === 'skipped' && /dragonwilds-world does not fit/.test(d.detail)));
     assert(clearedBeforeFullBackup(), 'the archive slot is cleared before the full backup');
 
+    const refusal = 'Refusing to back up an incomplete copy - operator: nothing in the sync index yet';
+    const backupFailures = [
+      [refusal.concat('\\n\n'), refusal],
+      ['Starting application...\r\nRefused: volume busy\r\n', 'Refused: volume busy'],
+      ['Finalizing...\\n\nError: backup stopped', 'Error: backup stopped'],
+      ['Creating backup archive for wp...\\n\n', 'Creating backup archive for wp...'],
+      [{ status: 'error', data: { message: 'Unauthorized' } }, 'Unauthorized'],
+      ['', 'Flux node did not confirm backup completion'],
+    ];
+    const creationUrl = NODE.concat('/apps/appendbackuptask');
+    for (let i = 0; i < backupFailures.length; i += 1) {
+      const [data, detail] = backupFailures[i];
+      calls.length = 0;
+      routes = [{ ...fullBackupRoute, reply: () => ({ status: 200, data }) }];
+      // eslint-disable-next-line no-await-in-loop
+      result = await fluxOS.createBackupTaskOnNode(NODE, 'auth', APP, ['wp', 'mysql', 'operator']);
+      assert.strictEqual(result.status, 'failed');
+      assert(result.error.includes(detail));
+      assert(result.diagnostics.some((d) => d.outcome === 'failed' && d.httpStatus === 200
+        && d.endpoint === creationUrl && d.detail.includes(detail)));
+      assert.deepStrictEqual(calls.map((r) => r.url), [creationUrl]);
+    }
+
+    calls.length = 0;
+    routes = [{ ...fullBackupRoute, reply: () => success({}) }, ...listingRoutes];
+    result = await fluxOS.createBackupTaskOnNode(NODE, 'auth', APP, [COMPONENT]);
+    assert.strictEqual(result.status, 'completed', 'structured success responses remain supported');
+
     // The slot cannot be cleared -> this attempt fails, never a partial archive
     // uploaded as a full one.
     calls.length = 0;
