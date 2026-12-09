@@ -46,9 +46,12 @@ function getReusableDiscovery(spec, cacheByName, knownAppsByName) {
   const normalizedName = normalizeAppName(spec.name);
   const cached = cacheByName.get(normalizedName);
   // A row without containerData cannot say which components the backup leaves
-  // out; one holding an image a rule may leave out is decrypted again.
-  const cannotJudge = cached?.hasSyncthing && cached.containerData === null
-    && anyImageMayBeLeftOut(cached.repotags);
+  // out; it is decrypted again when it holds an image a rule may leave out, or
+  // no images at all (a bootstrapped row), since then it cannot be told. A row
+  // that was decrypted always has one containerData per component.
+  const noContainerData = !cached?.containerData || cached.containerData.length === 0;
+  const cannotJudge = Boolean(cached?.hasSyncthing) && noContainerData
+    && (cached.repotags.length === 0 || anyImageMayBeLeftOut(cached.repotags));
   if (cached?.specHash === spec.hash && !cannotJudge) {
     return {
       source: 'cache',

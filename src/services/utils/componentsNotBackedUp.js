@@ -28,7 +28,8 @@ function anyImageMayBeLeftOut(repotags, rules = defaultRules) {
 /**
  * The components of a discovered app that its automatic backup asks for.
  * componentNames, repotags and containerData are the spec's, index for index;
- * a component whose containerData is not known is backed up.
+ * a component whose containerData is not known is backed up, and so is the
+ * whole app when the rules would leave it nothing.
  *
  * @param {{componentNames: string[], repotags?: string[], containerData?: string[]}} app
  * @param {Array<Object>} rules
@@ -37,10 +38,14 @@ function anyImageMayBeLeftOut(repotags, rules = defaultRules) {
 function componentsToBackUp(app, rules = defaultRules) {
   const repotags = app.repotags || [];
   const containerData = app.containerData || [];
-  return (app.componentNames || []).filter((name, index) => !ruleLeavingOut({
+  const componentNames = app.componentNames || [];
+  const toBackUp = componentNames.filter((name, index) => !ruleLeavingOut({
     repotag: repotags[index],
     containerData: containerData[index],
   }, rules));
+  // An app is never left with nothing to back up: if every component matched,
+  // the rules cannot be trusted for this app and it is backed up whole.
+  return toBackUp.length === 0 ? componentNames : toBackUp;
 }
 
 module.exports = {

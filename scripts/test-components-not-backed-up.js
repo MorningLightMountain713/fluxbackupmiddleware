@@ -61,6 +61,14 @@ assert.deepStrictEqual(componentsToBackUp({
 }), ['wp', 'mysql', 'operator']);
 assert.deepStrictEqual(componentsToBackUp({ componentNames: ['main'] }), ['main']);
 
+// An app is never left with nothing to back up.
+assert.deepStrictEqual(componentsToBackUp({
+  componentNames: ['operator'],
+  repotags: ['runonflux/shared-db:latest'],
+  containerData: ['s:/app/dumps'],
+}), ['operator']);
+assert.deepStrictEqual(componentsToBackUp({ componentNames: [] }), []);
+
 // A single-component app reads its containerData from the spec itself.
 const legacy = buildSyncthingAppEntry({ name: 'legacy', version: 3, containerData: 's:/data' });
 assert.deepStrictEqual(legacy.containerData, ['s:/data']);

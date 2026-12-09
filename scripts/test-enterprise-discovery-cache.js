@@ -117,6 +117,15 @@ assert.deepStrictEqual(judged.entry.containerData, ['r:/var/www/html/', '/var/li
 
 // Without such an image, a row without containerData is reused as it is.
 assert.strictEqual(cached.entry.containerData.length, 0);
+// A row without any images (one bootstrapped from the stored components) cannot
+// be judged either, with containerData null or the empty list it was stored with.
+const bootstrappedRow = { ...sharedDbRow, repotags: '[]' };
+assert.strictEqual(getReusableDiscovery(appSpec, normalizeCacheRows([bootstrappedRow]), new Map()), null);
+assert.strictEqual(getReusableDiscovery(
+  appSpec,
+  normalizeCacheRows([{ ...bootstrappedRow, container_data: '[]' }]),
+  new Map(),
+), null);
 // A row for an app with nothing synced is reused whatever its images.
 assert.strictEqual(getReusableDiscovery(appSpec, normalizeCacheRows([{
   ...sharedDbRow,
