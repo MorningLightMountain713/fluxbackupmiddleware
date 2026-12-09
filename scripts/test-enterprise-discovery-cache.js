@@ -84,4 +84,43 @@ assert.strictEqual(negativeUpdate.hasSyncthing, false);
 assert.deepStrictEqual(negativeUpdate.componentNames, []);
 assert.strictEqual(buildCacheUpdate({ name: appSpec.name }, null), null);
 
+const withContainerData = buildCacheUpdate(appSpec, {
+  appName: appSpec.name,
+  componentNames: ['web'],
+  repotags: ['wordpress:latest'],
+  containerData: ['r:/var/www/html'],
+});
+assert.deepStrictEqual(withContainerData.containerData, ['r:/var/www/html']);
+
+// A row stored before containerData was cached, for an app holding an image a
+// rule may leave out of the backup, is decrypted again.
+const sharedDbRow = {
+  appname: appSpec.name,
+  spec_hash: appSpec.hash,
+  has_syncthing: 1,
+  components: '["wp","mysql","operator"]',
+  repotags: '["runonflux/wp-nginx:latest","mysql:8.3.0","runonflux/shared-db:latest"]',
+};
+assert.strictEqual(getReusableDiscovery(appSpec, normalizeCacheRows([sharedDbRow]), new Map()), null);
+assert.strictEqual(getReusableDiscovery(
+  appSpec,
+  normalizeCacheRows([{ ...sharedDbRow, container_data: null }]),
+  new Map(),
+), null);
+
+const judged = getReusableDiscovery(appSpec, normalizeCacheRows([{
+  ...sharedDbRow,
+  container_data: '["r:/var/www/html/","/var/lib/mysql","s:/app/dumps"]',
+}]), new Map());
+assert.strictEqual(judged.source, 'cache');
+assert.deepStrictEqual(judged.entry.containerData, ['r:/var/www/html/', '/var/lib/mysql', 's:/app/dumps']);
+
+// Without such an image, a row without containerData is reused as it is.
+assert.strictEqual(cached.entry.containerData.length, 0);
+// A row for an app with nothing synced is reused whatever its images.
+assert.strictEqual(getReusableDiscovery(appSpec, normalizeCacheRows([{
+  ...sharedDbRow,
+  has_syncthing: 0,
+}]), new Map()).entry, null);
+
 console.log('enterprise discovery cache tests passed');
